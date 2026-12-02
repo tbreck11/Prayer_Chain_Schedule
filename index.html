@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheduled Prayer Content</title>
+<style>
+  :root{--bg:#f6f6f4;--card:#fff;--ink:#1d1d1b;--muted:#6b6b66;--line:#e2e2dd;--accent:#1f4e79;--green:#2e7d32;--amber:#b26a00;--red:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:var(--ink);color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .conn{font-size:13px;opacity:.85}
+  main{max-width:1200px;margin:0 auto;padding:24px;display:grid;grid-template-columns:380px 1fr;gap:24px}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .card h2{font-size:15px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+  input,textarea,select{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  textarea{resize:vertical}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 14px;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.danger{color:var(--red)}
+  button:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row > *{flex:1}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  .entry{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+  .entry:hover{border-color:var(--accent)}
+  .entry.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(31,78,121,.15)}
+  .entry .t{font-weight:600}
+  .entry .d{font-size:12px;color:var(--muted)}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
+  .b-live{background:#e3f2e5;color:var(--green)}
+  .b-sched{background:#fff1dc;color:var(--amber)}
+  .b-past{background:#eee;color:var(--muted)}
+  .section{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px;background:#fafaf8}
+  .section .row input{font-weight:600}
+  .preview{border:1px dashed var(--line);border-radius:8px;padding:24px;font-family:"Open Sans",system-ui,sans-serif;font-size:17px;max-height:620px;overflow:auto}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;display:none;z-index:10}
+  details summary{cursor:pointer;font-weight:600;font-size:13px}
+  code.box{display:block;background:#f1f1ee;border-radius:6px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:6px}
+  .editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:1100px){.editor-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Scheduled Prayer Content</h1>
+  <div class="conn" id="connStatus">Not connected</div>
+</header>
+
+<main>
+  <!-- LEFT: connection + schedule list -->
+  <div>
+    <div class="card" id="settingsCard">
+      <h2>GitHub connection</h2>
+      <div class="row">
+        <div><label>Owner</label><input id="ghOwner" placeholder="your-username"></div>
+        <div><label>Repo</label><input id="ghRepo" placeholder="scheduled-content"></div>
+      </div>
+      <label>Access token</label>
+      <input id="ghToken" type="password" placeholder="github_pat_…">
+      <div class="hint">Fine-grained token, this repo only, "Contents: Read and write". Stored only in this browser.</div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="connectBtn">Connect</button>
+        <button id="forgetBtn">Forget token</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="row" style="margin-bottom:8px">
+        <h2 style="margin:0">Schedule</h2>
+        <button id="newBtn" style="flex:0">+ New</button>
+      </div>
+      <div class="hint" style="margin-bottom:10px">The newest entry whose go-live time has passed is what shows on the site.</div>
+      <div id="entryList"><div class="hint">Connect to load your schedule.</div></div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2>Embed code</h2>
+      <label>Slot name</label>
+      <input id="embedSlot" value="prayer-guide">
+      <code class="box" id="embedCode"></code>
+      <button id="copyEmbed" style="margin-top:8px">Copy embed code</button>
+      <div class="hint">Paste once into a Custom Code / Embed section on your TheChurchCo page, replacing the current verse and points.</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: editor + preview -->
+  <div class="card">
+    <div class="row" style="margin-bottom:6px">
+      <h2 style="margin:0" id="editorTitle">New entry</h2>
+    </div>
+    <div class="editor-grid">
+      <div>
+        <details id="pasteBox" open>
+          <summary>Quick fill: paste the whole thing</summary>
+          <textarea id="pasteText" rows="6" placeholder="Paste the verse and the numbered points from your doc…"></textarea>
+          <button id="parseBtn" style="margin-top:6px">Fill in fields</button>
+        </details>
+
+        <div class="row">
+          <div><label>Label (just for you)</label><input id="fLabel" placeholder="Week of Dec 7"></div>
+          <div><label>Slot</label><input id="fSlot" value="prayer-guide"></div>
+        </div>
+        <div class="row">
+          <div><label>Goes live</label><input id="fStart" type="datetime-local"></div>
+          <div><label>Ends (optional)</label><input id="fEnd" type="datetime-local"></div>
+        </div>
+        <div class="hint" id="tzHint"></div>
+
+        <label>Verse</label>
+        <textarea id="fVerse" rows="5"></textarea>
+        <label>Reference</label>
+        <input id="fRef" placeholder="Hebrews 4:14–16">
+
+        <label style="margin-top:16px">Points</label>
+        <div id="sections"></div>
+        <button id="addSection" style="margin-top:10px">+ Add point</button>
+
+        <div class="row" style="margin-top:20px">
+          <button class="primary" id="saveBtn">Save &amp; schedule</button>
+          <button id="dupBtn">Duplicate</button>
+          <button class="danger" id="deleteBtn">Delete</button>
+        </div>
+      </div>
+      <div>
+        <label>Preview</label>
+        <div class="preview" id="preview"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="embed.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  var state = { schedule: { version: 1, entries: [] }, sha: null, selectedId: null, connected: false };
+
+  // ---------- helpers ----------
+  function toast(msg, ms) {
+    var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 2600);
+  }
+  function uid() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function b64encode(str) {
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64decode(b64) {
+    var bin = atob(b64.replace(/\s/g, '')), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function toLocalInput(iso) {
+    if (!iso) return '';
+    var d = new Date(iso); if (isNaN(d)) return '';
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function fromLocalInput(v) { return v ? new Date(v).toISOString() : null; }
+  function fmt(iso) {
+    return new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+  // ---------- GitHub ----------
+  function cfg() { return { owner: $('ghOwner').value.trim(), repo: $('ghRepo').value.trim(), token: $('ghToken').value.trim() }; }
+  function api(path, opts) {
+    var c = cfg();
+    opts = opts || {};
+    opts.headers = Object.assign({ 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + c.token }, opts.headers || {});
+    return fetch('https://api.github.com/repos/' + c.owner + '/' + c.repo + path, opts);
+  }
+  function loadSchedule() {
+    return api('/contents/schedule.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (r.status === 404) { state.schedule = { version: 1, entries: [] }; state.sha = null; return; }
+      if (r.status === 401) throw new Error('Token was rejected. Check that it is correct and not expired.');
+      if (!r.ok) throw new Error('GitHub error ' + r.status);
+      return r.json().then(function (j) {
+        state.sha = j.sha;
+        try { state.schedule = JSON.parse(b64decode(j.content)); } catch (e) { state.schedule = { version: 1, entries: [] }; }
+        if (!state.schedule.entries) state.schedule.entries = [];
+      });
+    });
+  }
+  function saveSchedule(message) {
+    var body = { message: message, content: b64encode(JSON.stringify(state.schedule, null, 2) + '\n') };
+    if (state.sha) body.sha = state.sha;
+    return api('/contents/schedule.json', { method: 'PUT', body: JSON.stringify(body) }).then(function (r) {
+      if (r.status === 409 || r.status === 422) throw new Error('The schedule changed somewhere else. Reload the page and try again.');
+      if (!r.ok) return r.json().then(function (j) { throw new Error(j.message || ('GitHub error ' + r.status)); });
+      return r.json().then(function (j) { state.sha = j.content.sha; });
+    });
+  }
+
+  function connect() {
+    var c = cfg();
+    if (!c.owner || !c.repo || !c.token) { toast('Fill in owner, repo and token.'); return; }
+    store.set('sc_owner', c.owner); store.set('sc_repo', c.repo); store.set('sc_token', c.token);
+    $('connectBtn').disabled = true;
+    loadSchedule().then(function () {
+      state.connected = true;
+      $('connStatus').textContent = 'Connected to ' + c.owner + '/' + c.repo;
+      renderList(); renderEmbed();
+      toast('Connected');
+    }).catch(function (e) { toast(e.message, 5000); $('connStatus').textContent = 'Not connected'; })
+      .then(function () { $('connectBtn').disabled = false; });
+  }
+
+  // ---------- list ----------
+  function status(e, now) {
+    var s = Date.parse(e.start);
+    if (e.end && Date.parse(e.end) <= now) return 'past';
+    if (s > now) return 'sched';
+    return 'eligible';
+  }
+  function renderList() {
+    var now = Date.now(), entries = state.schedule.entries.slice();
+    entries.sort(function (a, b) { return Date.parse(b.start) - Date.parse(a.start); });
+    var showing = {};
+    entries.forEach(function (e) {
+      if (!showing[e.slot]) { var p = window.__schedEmbed._pick(state.schedule.entries, e.slot, now); showing[e.slot] = p ? p.id : '-'; }
+    });
+    if (!entries.length) { $('entryList').innerHTML = '<div class="hint">Nothing scheduled yet. Fill in the form and hit Save.</div>'; return; }
+    $('entryList').innerHTML = entries.map(function (e) {
+      var st = status(e, now), badge;
+      if (showing[e.slot] === e.id) badge = '<span class="badge b-live">LIVE NOW</span>';
+      else if (st === 'sched') badge = '<span class="badge b-sched">SCHEDULED</span>';
+      else badge = '<span class="badge b-past">PAST</span>';
+      return '<div class="entry' + (e.id === state.selectedId ? ' selected' : '') + '" data-id="' + e.id + '">' +
+        '<div class="t">' + esc(e.label || e.reference || 'Untitled') + badge + '</div>' +
+        '<div class="d">' + fmt(e.start) + (e.end ? ' → ' + fmt(e.end) : '') + ' · ' + esc(e.slot) + '</div></div>';
+    }).join('');
+    Array.prototype.forEach.call($('entryList').querySelectorAll('.entry'), function (el) {
+      el.onclick = function () { selectEntry(el.getAttribute('data-id')); };
+    });
+  }
+
+  // ---------- editor ----------
+  function sectionEl(s) {
+    var wrap = document.createElement('div');
+    wrap.className = 'section';
+    wrap.innerHTML =
+      '<div class="row"><input class="s-title" placeholder="Point title (e.g. Forgiveness)">' +
+      '<button class="s-up" style="flex:0" title="Move up">↑</button>' +
+      '<button class="s-del danger" style="flex:0" title="Remove">✕</button></div>' +
+      '<textarea class="s-bullets" rows="4" placeholder="One bullet per line"></textarea>';
+    wrap.querySelector('.s-title').value = s.title || '';
+    wrap.querySelector('.s-bullets').value = (s.bullets || []).join('\n');
+    wrap.querySelector('.s-del').onclick = function () { wrap.remove(); preview(); };
+    wrap.querySelector('.s-up').onclick = function () { if (wrap.previousElementSibling) wrap.parentNode.insertBefore(wrap, wrap.previousElementSibling); preview(); };
+    wrap.addEventListener('input', preview);
+    return wrap;
+  }
+  function setSections(list) {
+    var box = $('sections'); box.innerHTML = '';
+    (list && list.length ? list : [{ title: '', bullets: [] }]).forEach(function (s) { box.appendChild(sectionEl(s)); });
+  }
+  function readForm() {
+    var sections = Array.prototype.map.call($('sections').querySelectorAll('.section'), function (el) {
+      return {
+        title: el.querySelector('.s-title').value.trim(),
+        bullets: el.querySelector('.s-bullets').value.split('\n').map(function (x) { return x.replace(/^\s*[•\-\*–·]\s*/, '').trim(); }).filter(Boolean)
+      };
+    }).filter(function (s) { return s.title || s.bullets.length; });
+    return {
+      type: 'prayer',
+      label: $('fLabel').value.trim(),
+      slot: $('fSlot').value.trim() || 'prayer-guide',
+      start: fromLocalInput($('fStart').value),
+      end: fromLocalInput($('fEnd').value),
+      verse: $('fVerse').value.trim(),
+      reference: $('fRef').value.trim(),
+      sections: sections
+    };
+  }
+  function fillForm(e) {
+    $('fLabel').value = e.label || '';
+    $('fSlot').value = e.slot || $('embedSlot').value || 'prayer-guide';
+    $('fStart').value = toLocalInput(e.start);
+    $('fEnd').value = toLocalInput(e.end);
+    $('fVerse').value = e.verse || '';
+    $('fRef').value = e.reference || '';
+    setSections(e.sections);
+    preview();
+  }
+  function newEntry() {
+    state.selectedId = null;
+    $('editorTitle').textContent = 'New entry';
+    var tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(5, 0, 0, 0);
+    fillForm({ start: tomorrow.toISOString(), slot: $('embedSlot').value });
+    $('deleteBtn').disabled = true; $('dupBtn').disabled = true;
+    renderList();
+  }
+  function selectEntry(id) {
+    var e = state.schedule.entries.find(function (x) { return x.id === id; });
+    if (!e) return;
+    state.selectedId = id;
+    $('editorTitle').textContent = 'Editing: ' + (e.label || e.reference || 'entry');
+    fillForm(e);
+    $('deleteBtn').disabled = false; $('dupBtn').disabled = false;
+    renderList();
+  }
+  function preview() {
+    var e = readForm();
+    $('preview').innerHTML = (e.verse || e.sections.length) ? window.__schedEmbed._render(e) : '<div class="hint">Preview shows here.</div>';
+  }
+
+  // ---------- paste parser ----------
+  function parsePaste(text) {
+    var lines = text.replace(/\r/g, '').split('\n');
+    var verseLines = [], sections = [], cur = null, lastBullet = -1;
+    var numRe = /^\s*(\d+)[\.\)]\s*(.+)$/, bulletRe = /^\s*[•\-\*–·▪●◦]\s*(.+)$/;
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) { lastBullet = -1; return; }
+      var m = line.match(numRe);
+      if (m) {
+        cur = { title: m[2].replace(/[\.…:]+\s*$/, '').trim(), bullets: [] };
+        sections.push(cur); lastBullet = -1; return;
+      }
+      if (!cur) { verseLines.push(line); return; }
+      var b = line.match(bulletRe);
+      if (b) { cur.bullets.push(b[1].trim()); lastBullet = cur.bullets.length - 1; }
+      else if (lastBullet >= 0) { cur.bullets[lastBullet] += ' ' + line; }   // wrapped line
+      else { cur.bullets.push(line); lastBullet = cur.bullets.length - 1; }
+    });
+    var verse = verseLines.join(' ').replace(/\s+/g, ' ').trim(), ref = '';
+    var rm = verse.match(/^(.*?)["”]?\s*[-–—]\s*([1-3]?\s?[A-Za-z][A-Za-z ]+\s\d+:\d+(?:[-–]\d+(?::\d+)?)?(?:\s*\([A-Z]+\))?)\s*$/);
+    if (rm) { verse = rm[1]; ref = rm[2].trim(); }
+    verse = verse.replace(/^["“]\s*/, '').replace(/\s*["”]$/, '').trim();
+    return { verse: verse, reference: ref, sections: sections };
+  }
+
+  // ---------- actions ----------
+  function requireConn() { if (!state.connected) { toast('Connect to GitHub first.'); return false; } return true; }
+
+  $('saveBtn').onclick = function () {
+    if (!requireConn()) return;
+    var e = readForm();
+    if (!e.start) { toast('Pick a go-live time.'); return; }
+    if (e.end && Date.parse(e.end) <= Date.parse(e.start)) { toast('End time has to be after go-live.'); return; }
+    if (!e.verse && !e.sections.length) { toast('Add a verse or at least one point.'); return; }
+    e.updated = new Date().toISOString();
+    var list = state.schedule.entries, isNew = !state.selectedId;
+    if (isNew) { e.id = uid(); list.push(e); }
+    else { e.id = state.selectedId; var i = list.findIndex(function (x) { return x.id === e.id; }); list[i] = e; }
+    $('saveBtn').disabled = true;
+    saveSchedule((isNew ? 'Schedule ' : 'Update ') + (e.label || e.reference || 'entry') + ' for ' + fmt(e.start))
+      .then(function () {
+        state.selectedId = e.id; renderList(); selectEntry(e.id);
+        toast('Saved. It will go live ' + fmt(e.start) + '.', 4000);
+      })
+      .catch(function (err) {
+        if (isNew) list.pop();
+        toast(err.message, 6000);
+      })
+      .then(function () { $('saveBtn').disabled = false; });
+  };
+  $('deleteBtn').onclick = function () {
+    if (!requireConn() || !state.selectedId) return;
+    var list = state.schedule.entries, i = list.findIndex(function (x) { return x.id === state.selectedId; });
+    if (i < 0) return;
+    var removed = list.splice(i, 1)[0];
+    saveSchedule('Remove ' + (removed.label || removed.reference || 'entry'))
+      .then(function () { toast('Deleted'); newEntry(); })
+      .catch(function (err) { list.splice(i, 0, removed); toast(err.message, 6000); });
+  };
+  $('dupBtn').onclick = function () {
+    var e = readForm();
+    state.selectedId = null; $('editorTitle').textContent = 'New entry (copy)';
+    e.label = e.label ? e.label + ' (copy)' : ''; e.start = null; e.end = null;
+    fillForm(e); $('deleteBtn').disabled = true; $('dupBtn').disabled = true; renderList();
+    toast('Copied. Set a new go-live time and save.');
+  };
+  $('newBtn').onclick = newEntry;
+  $('addSection').onclick = function () { $('sections').appendChild(sectionEl({})); };
+  $('parseBtn').onclick = function () {
+    var r = parsePaste($('pasteText').value);
+    if (!r.verse && !r.sections.length) { toast('Couldn\'t find anything to fill in.'); return; }
+    $('fVerse').value = r.verse; $('fRef').value = r.reference; setSections(r.sections); preview();
+    $('pasteText').value = '';
+    toast('Filled in ' + r.sections.length + ' points. Double-check, then set the time.');
+  };
+  $('connectBtn').onclick = connect;
+  $('forgetBtn').onclick = function () { store.del('sc_token'); $('ghToken').value = ''; state.connected = false; $('connStatus').textContent = 'Not connected'; toast('Token removed from this browser'); };
+  ['fVerse', 'fRef'].forEach(function (id) { $(id).addEventListener('input', preview); });
+
+  function renderEmbed() {
+    var c = cfg(), slot = $('embedSlot').value.trim() || 'prayer-guide';
+    var base = (c.owner && c.repo) ? 'https://' + c.owner.toLowerCase() + '.github.io/' + c.repo + '/' : 'https://YOUR-USERNAME.github.io/YOUR-REPO/';
+    $('embedCode').textContent = '<div data-sched-slot="' + slot + '"></div>\n<script src="' + base + 'embed.js"><\/script>';
+  }
+  $('embedSlot').addEventListener('input', renderEmbed);
+  ['ghOwner', 'ghRepo'].forEach(function (id) { $(id).addEventListener('input', renderEmbed); });
+  $('copyEmbed').onclick = function () {
+    var txt = $('embedCode').textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('Copied'); })
+      .catch(function () { toast('Select the code and copy it manually.'); });
+  };
+
+  // ---------- init ----------
+  $('tzHint').textContent = 'Times are in this computer\'s time zone (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ').';
+  // Default owner/repo when hosted on GitHub Pages
+  var host = location.hostname.match(/^([^.]+)\.github\.io$/);
+  $('ghOwner').value = store.get('sc_owner') || (host ? host[1] : '');
+  $('ghRepo').value = store.get('sc_repo') || (host ? location.pathname.split('/')[1] || '' : '');
+  $('ghToken').value = store.get('sc_token') || '';
+  renderEmbed(); newEntry();
+  if ($('ghOwner').value && $('ghRepo').value && $('ghToken').value) connect();
+  setInterval(function () { if (state.connected) renderList(); }, 60000);
+})();
+</script>
+</body>
+</html>
