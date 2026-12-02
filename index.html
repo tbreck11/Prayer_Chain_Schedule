@@ -271,7 +271,7 @@
     var sections = Array.prototype.map.call($('sections').querySelectorAll('.section'), function (el) {
       return {
         title: el.querySelector('.s-title').value.trim(),
-        bullets: el.querySelector('.s-bullets').value.split('\n').map(function (x) { return x.replace(/^\s*[•\-\*–·]\s*/, '').trim(); }).filter(Boolean)
+        bullets: el.querySelector('.s-bullets').value.split('\n').map(function (x) { return x.replace(/^\s*(?:[•\-\*–·]|[a-z][\.\)])\s*/, '').trim(); }).filter(Boolean)
       };
     }).filter(function (s) { return s.title || s.bullets.length; });
     return {
@@ -319,9 +319,13 @@
 
   // ---------- paste parser ----------
   function parsePaste(text) {
-    var lines = text.replace(/\r/g, '').split('\n');
+    // Put lettered sub-points ("a.<tab>… b.<tab>…") on their own lines
+    var lines = text.replace(/\r/g, '')
+      .replace(/\s+(?=[a-z][\.\)]\t)/g, '\n')
+      .replace(/\s+(?=[a-z][\.\)] {2,})/g, '\n')
+      .split('\n');
     var verseLines = [], sections = [], cur = null, lastBullet = -1;
-    var numRe = /^\s*(\d+)[\.\)]\s*(.+)$/, bulletRe = /^\s*[•\-\*–·▪●◦]\s*(.+)$/;
+    var numRe = /^\s*(\d+)[\.\)]\s*(.+)$/, bulletRe = /^\s*(?:[•\-\*–·▪●◦]|[a-z][\.\)])\s+(.+)$/;
     lines.forEach(function (raw) {
       var line = raw.trim();
       if (!line) { lastBullet = -1; return; }
@@ -337,7 +341,7 @@
       else { cur.bullets.push(line); lastBullet = cur.bullets.length - 1; }
     });
     var verse = verseLines.join(' ').replace(/\s+/g, ' ').trim(), ref = '';
-    var rm = verse.match(/^(.*?)["”]?\s*[-–—]\s*([1-3]?\s?[A-Za-z][A-Za-z ]+\s\d+:\d+(?:[-–]\d+(?::\d+)?)?(?:\s*\([A-Z]+\))?)\s*$/);
+    var rm = verse.match(/^(.*?)["”]?\s*[-–—]\s*([1-3]?\s?[A-Za-z][A-Za-z ]+\s\d+(?::\d+(?:[-–]\d+(?::\d+)?)?)?(?:\s*\([A-Z]+\))?)\s*$/);
     if (rm) { verse = rm[1]; ref = rm[2].trim(); }
     verse = verse.replace(/^["“]\s*/, '').replace(/\s*["”]$/, '').trim();
     return { verse: verse, reference: ref, sections: sections };

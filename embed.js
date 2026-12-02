@@ -22,8 +22,11 @@
       '.sched-prayer{box-sizing:border-box;width:100%;max-width:820px;margin:0 auto;line-height:1.6;}' +
       '.sched-prayer .sched-verse{text-align:center;margin:0 auto 32px;max-width:720px;}' +
       '.sched-prayer .sched-ref{white-space:nowrap;}' +
-      '.sched-prayer .sched-points{margin:0;padding-left:1.5em;}' +
-      '.sched-prayer .sched-points > li{margin:0 0 28px;padding-left:.25em;}' +
+      '.sched-prayer .sched-points{margin:0 auto;padding-left:1.5em;}' +
+      '.sched-prayer .sched-points,.sched-prayer .sched-points li{text-align:left !important;}' +
+      '.sched-prayer .sched-points > li{margin:0 0 28px;padding-left:.25em;list-style:decimal;}' +
+      '.sched-prayer ul.sched-alpha{list-style:lower-alpha;}' +
+      '.sched-prayer ul.sched-alpha > li{list-style:lower-alpha;}' +
       '.sched-prayer .sched-title{font-weight:700;text-decoration:underline;}' +
       '.sched-prayer .sched-title::after{content:"....";text-decoration:none;display:inline-block;}' +
       '.sched-prayer ul{margin:6px 0 0;padding-left:1.25em;list-style:disc;}' +
@@ -58,9 +61,21 @@
       out += '<ol class="sched-points">';
       e.sections.forEach(function (s) {
         out += '<li><span class="sched-title">' + esc(s.title) + '</span>';
-        var b = (s.bullets || []).filter(function (x) { return String(x).trim(); });
+        // Split run-together lettered items ("a. … b. … c. …") and show them as an a/b/c list
+        var b = [], lettered = false;
+        (s.bullets || []).forEach(function (x) {
+          x = String(x).trim();
+          if (!x) return;
+          if (/^[a-z][\.\)]\s/.test(x)) {
+            lettered = true;
+            x.split(/\s+(?=[a-z][\.\)]\s)/).forEach(function (part) {
+              part = part.replace(/^[a-z][\.\)]\s+/, '').trim();
+              if (part) b.push(part);
+            });
+          } else b.push(x);
+        });
         if (b.length) {
-          out += '<ul>';
+          out += '<ul' + (lettered ? ' class="sched-alpha"' : '') + '>';
           b.forEach(function (x) { out += '<li>' + esc(x) + '</li>'; });
           out += '</ul>';
         }
@@ -92,7 +107,8 @@
       if (!data) continue;
       var entry = pick(data.entries, el.getAttribute('data-sched-slot'), now);
       var key = entry ? entry.id + ':' + (entry.updated || '') : '__fallback';
-      if (el.__schedShowing === key) continue;
+      // Skip if already showing — unless the site's page builder wiped the content after we rendered.
+      if (el.__schedShowing === key && !(entry && !el.firstChild)) continue;
       el.__schedShowing = key;
       el.innerHTML = entry ? renderEntry(entry) : el.__schedFallback;
       if (entry && entry.type === 'html') runScripts(el);
@@ -120,8 +136,15 @@
   window.__schedEmbed = { scan: scan, reload: load, _pick: pick, _render: renderEntry };
   injectStyles();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan);
+  // TheChurchCo renders blocks with JavaScript; re-check when the page re-renders.
+  if (window.MutationObserver) {
+    var pending = null;
+    new MutationObserver(function () {
+      if (pending) return;
+      pending = setTimeout(function () { pending = null; scan(); }, 150);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
   load();
   setInterval(scan, 30 * 1000);       // swap content right on time if the page is left open
   setInterval(load, 5 * 60 * 1000);   // pick up newly saved schedules
 })();
- 
