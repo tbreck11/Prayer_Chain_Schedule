@@ -124,3 +124,4 @@
   setInterval(scan, 30 * 1000);       // swap content right on time if the page is left open
   setInterval(load, 5 * 60 * 1000);   // pick up newly saved schedules
 })();
+ 
