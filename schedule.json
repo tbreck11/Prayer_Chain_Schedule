@@ -1,1 +1,58 @@
-{ "version": 1, "entries": [] }
+{
+  "version": 1,
+  "entries": [
+    {
+      "type": "prayer",
+      "label": "",
+      "slot": "prayer-guide",
+      "start": "2026-12-07T10:00:00.000Z",
+      "end": "2026-12-14T09:00:00.000Z",
+      "verse": "Seeing then that we have a great High Priest who has passed through the heavens, Jesus the Son of God, let us hold fast our confession. For we do not have a High Priest who cannot sympathize with our weaknesses, but was in all points tempted as we are, yet without sin. Let us therefore come boldly to the throne of grace, that we may obtain mercy and find grace to help in time of need.",
+      "reference": "Hebrews 4:14–16",
+      "sections": [
+        {
+          "title": "Forgiveness",
+          "bullets": [
+            "Confess specific sins: Name before God the thoughts, words, and actions that have not honored Him, and don't hide anything.",
+            "Receive His cleansing: Thank Jesus that His once-for-all sacrifice fully pays for your sin and let go of guilt He has already removed.",
+            "Extend forgiveness to others: Ask the Lord to help you release anyone who has wronged you, just as you have been forgiven."
+          ]
+        },
+        {
+          "title": "Worship",
+          "bullets": [
+            "Exalt Jesus as High Priest: Praise Him for passing through the heavens and standing in Your presence on your behalf.",
+            "Honor His sinless life: Worship Him for being tempted in every way and never failing, which no one else could do.",
+            "Offer your life as worship: Give God your time, gifts, work, and relationships today as an act of devotion."
+          ]
+        },
+        {
+          "title": "Faithfulness",
+          "bullets": [
+            "Hold fast your confession: Ask God for strength to stay firm in your faith in Christ during doubt, pressure, or discouragement.",
+            "Thank Him for His faithfulness: Remember specific times God has kept His promises to you and praise Him for them.",
+            "Commit to daily obedience: Pray for faithfulness in small things like prayer, Scripture, family, church, and witness."
+          ]
+        },
+        {
+          "title": "Mercy",
+          "bullets": [
+            "Bring your weaknesses honestly: Tell the Lord where you feel weak, tempted, or worn down, knowing He understands.",
+            "Ask for mercy for others: Pray for family, friends, your church, and your community, especially those who are hurting or far from God.",
+            "Become a channel of mercy: Ask God to make you patient, gentle, and compassionate toward people who struggle."
+          ]
+        },
+        {
+          "title": "Grace",
+          "bullets": [
+            "Name your time of need: Bring the needs you have right now to the Lord, whether they involve health, finances, relationships, ministry, or decisions.",
+            "Rely on grace… not self: Confess where you've been depending on your own strength and ask for His sufficient grace.",
+            "Approach with boldness: Thank God that through Jesus you can come confidently, without fear or hesitation, as his beloved child."
+          ]
+        }
+      ],
+      "updated": "2026-12-02T16:04:27.239Z",
+      "id": "emx6bgfzbc96y"
+    }
+  ]
+}
