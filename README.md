@@ -35,7 +35,10 @@ appears at the go-live time you set.
 ## Weekly use
 
 1. Open the portal → **+ New**.
-2. Paste the verse and points from your doc into "Quick fill" → **Fill in fields** → check it in the preview.
+2. **Document (any format)** (default): click **Import Word doc (.docx)** or drag the .docx onto the editor —
+   or paste from Word/Google Docs. Bold lines become headings, "Pray:" paragraphs become prayer blocks.
+   Touch up with the toolbar if needed.
+   *Verse + points* is still there for the old fixed layout.
 3. Set **Goes live** (defaults to tomorrow at 5:00 AM) → **Save & schedule**.
 
 That's it. You can schedule several weeks ahead. The list shows which one is LIVE NOW,

@@ -30,7 +30,23 @@
       '.sched-prayer .sched-title{font-weight:700;text-decoration:underline;}' +
       '.sched-prayer .sched-title::after{content:"....";text-decoration:none;display:inline-block;}' +
       '.sched-prayer ul{margin:6px 0 0;padding-left:1.25em;list-style:disc;}' +
-      '.sched-prayer ul li{margin:0 0 6px;}';
+      '.sched-prayer ul li{margin:0 0 6px;}' +
+      // Rich (any format) content
+      '.sched-rich{box-sizing:border-box;width:100%;max-width:820px;margin:0 auto;line-height:1.6;}' +
+      '.sched-rich,.sched-rich *{text-align:left !important;}' +
+      '.sched-rich .sched-center,.sched-rich .sched-title{text-align:center !important;}' +
+      // !important because the site theme styles h2/h3 very differently (tiny caps / huge display)
+      '.sched-rich h2,.sched-rich h3,.sched-rich h4{line-height:1.3 !important;margin:36px 0 12px !important;text-transform:none !important;letter-spacing:normal !important;font-weight:700 !important;padding:0 !important;}' +
+      '.sched-rich h2{font-size:1.5em !important;}.sched-rich h3{font-size:1.25em !important;}.sched-rich h4{font-size:1.05em !important;}' +
+      '.sched-rich > :first-child{margin-top:0 !important;}' +
+      '.sched-rich h2.sched-title{font-size:1.3em !important;margin-bottom:28px !important;}' +
+      '.sched-rich p{margin:0 0 14px;}' +
+      '.sched-rich ul,.sched-rich ol{margin:0 0 16px;padding-left:1.5em;}' +
+      '.sched-rich ul > li{list-style:disc;}.sched-rich ol > li{list-style:decimal;}' +
+      '.sched-rich li{margin:0 0 6px;}' +
+      '.sched-rich .sched-quote{font-style:italic;}' +
+      '.sched-rich .sched-pray,.sched-rich blockquote{margin:0 0 16px;padding:4px 0 4px 16px;border-left:3px solid currentColor;font-style:italic;}' +
+      '.sched-rich hr{border:0;border-top:1px solid currentColor;opacity:.2;margin:28px 0;}';
     var s = document.createElement('style');
     s.id = 'sched-embed-styles';
     s.textContent = css;
@@ -48,8 +64,46 @@
     return /^(https?:|mailto:|tel:|\/|#)/i.test(u) ? u : '';
   }
 
+  // ---------- Rich (any format) content ----------
+  var ALLOWED = { P: 1, H2: 1, H3: 1, H4: 1, STRONG: 1, B: 1, EM: 1, I: 1, U: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, BR: 1, A: 1, HR: 1 };
+  var ALLOWED_CLASSES = { 'sched-pray': 1, 'sched-quote': 1, 'sched-center': 1, 'sched-title': 1 };
+
+  // Keep only safe formatting tags; drop styles, scripts and Word junk.
+  function sanitize(html) {
+    var doc = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html');
+    function clean(node) {
+      var kids = Array.prototype.slice.call(node.childNodes);
+      kids.forEach(function (n) {
+        if (n.nodeType === 3) return;                       // text
+        if (n.nodeType !== 1) { n.remove(); return; }       // comments etc.
+        var tag = n.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'META' || tag === 'LINK' || tag === 'TITLE') { n.remove(); return; }
+        if (tag === 'H1') { var h = doc.createElement('h2'); while (n.firstChild) h.appendChild(n.firstChild); n.replaceWith(h); n = h; tag = 'H2'; }
+        if (tag === 'H5' || tag === 'H6') { var h4 = doc.createElement('h4'); while (n.firstChild) h4.appendChild(n.firstChild); n.replaceWith(h4); n = h4; tag = 'H4'; }
+        clean(n);
+        if (!ALLOWED[tag]) {                               // unwrap unknown tags (span, div, font…)
+          if (tag === 'DIV') { var p = doc.createElement('p'); while (n.firstChild) p.appendChild(n.firstChild); n.replaceWith(p); n = p; }
+          else { while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n); n.remove(); return; }
+        }
+        var keepClass = (n.getAttribute('class') || '').split(/\s+/).filter(function (c) { return ALLOWED_CLASSES[c]; }).join(' ');
+        var href = n.tagName === 'A' ? n.getAttribute('href') : null;
+        while (n.attributes.length) n.removeAttribute(n.attributes[0].name);
+        if (keepClass) n.setAttribute('class', keepClass);
+        if (href && /^(https?:|mailto:|tel:)/i.test(href)) { n.setAttribute('href', href); n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener'); }
+      });
+    }
+    var root = doc.body.firstChild;
+    clean(root);
+    // remove empty paragraphs
+    Array.prototype.forEach.call(root.querySelectorAll('p,li,h2,h3,h4'), function (el) {
+      if (!el.textContent.trim() && !el.querySelector('br')) el.remove();
+    });
+    return root.innerHTML;
+  }
+
   function renderEntry(e) {
     if (e.type === 'html') return e.html || '';
+    if (e.type === 'rich') return '<div class="sched-rich">' + sanitize(e.html) + '</div>';
     // Default type: verse + numbered points with bullets
     var out = '<div class="sched-prayer">';
     if (e.verse) {
@@ -133,7 +187,7 @@
       .catch(function (err) { console.warn('[scheduled-content] could not load schedule:', err); });
   }
 
-  window.__schedEmbed = { scan: scan, reload: load, _pick: pick, _render: renderEntry };
+  window.__schedEmbed = { scan: scan, reload: load, _pick: pick, _render: renderEntry, _sanitize: sanitize };
   injectStyles();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan);
   // TheChurchCo renders blocks with JavaScript; re-check when the page re-renders.

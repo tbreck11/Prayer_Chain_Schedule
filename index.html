@@ -40,6 +40,18 @@
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;display:none;z-index:10}
   details summary{cursor:pointer;font-weight:600;font-size:13px}
   code.box{display:block;background:#f1f1ee;border-radius:6px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:6px}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:max-content}
+  .seg button{border:0;border-radius:0;padding:8px 14px}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:600}
+  .toolbar{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px;padding:6px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:#fafaf8}
+  .toolbar button{padding:4px 9px;font-size:13px}
+  .toolbar .sep{width:1px;background:var(--line);margin:0 4px}
+  .rich-edit{min-height:360px;max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:0 0 6px 6px;padding:12px 14px;background:#fff;line-height:1.55;outline:none}
+  .rich-edit:focus{border-color:var(--accent)}
+  .rich-edit:empty:before{content:attr(data-placeholder);color:var(--muted)}
+  .rich-edit h2{font-size:1.3em;margin:16px 0 8px}.rich-edit h3{font-size:1.1em;margin:16px 0 6px}
+  .rich-edit p{margin:0 0 10px}.rich-edit .sched-pray{border-left:3px solid var(--accent);padding-left:10px;font-style:italic}
+  .rich-edit .sched-center,.rich-edit .sched-title{text-align:center}
   .editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
   @media(max-width:1100px){.editor-grid{grid-template-columns:1fr}}
 </style>
@@ -94,12 +106,6 @@
     </div>
     <div class="editor-grid">
       <div>
-        <details id="pasteBox" open>
-          <summary>Quick fill: paste the whole thing</summary>
-          <textarea id="pasteText" rows="6" placeholder="Paste the verse and the numbered points from your doc…"></textarea>
-          <button id="parseBtn" style="margin-top:6px">Fill in fields</button>
-        </details>
-
         <div class="row">
           <div><label>Label (just for you)</label><input id="fLabel" placeholder="Week of Dec 7"></div>
           <div><label>Slot</label><input id="fSlot" value="prayer-guide"></div>
@@ -110,14 +116,54 @@
         </div>
         <div class="hint" id="tzHint"></div>
 
-        <label>Verse</label>
-        <textarea id="fVerse" rows="5"></textarea>
-        <label>Reference</label>
-        <input id="fRef" placeholder="Hebrews 4:14–16">
+        <label>Format</label>
+        <div class="seg" id="modeSeg">
+          <button data-mode="rich" class="on">Document (any format)</button>
+          <button data-mode="prayer">Verse + points</button>
+        </div>
 
-        <label style="margin-top:16px">Points</label>
-        <div id="sections"></div>
-        <button id="addSection" style="margin-top:10px">+ Add point</button>
+        <!-- Document mode -->
+        <div id="richFields">
+          <div class="row" style="margin-top:12px">
+            <button class="primary" id="importDocx" style="flex:0;white-space:nowrap">Import Word doc (.docx)</button>
+            <input type="file" id="docxFile" accept=".docx" hidden>
+            <span class="hint" style="flex:1">…or paste from Word / Google Docs straight into the box.</span>
+          </div>
+          <div class="toolbar" id="richToolbar">
+            <button data-cmd="h2" title="Big heading">H1</button>
+            <button data-cmd="h3" title="Section heading">H2</button>
+            <button data-cmd="p" title="Normal text">¶</button>
+            <span class="sep"></span>
+            <button data-cmd="bold" title="Bold"><b>B</b></button>
+            <button data-cmd="italic" title="Italic"><i>I</i></button>
+            <button data-cmd="underline" title="Underline"><u>U</u></button>
+            <span class="sep"></span>
+            <button data-cmd="insertUnorderedList" title="Bullets">• List</button>
+            <button data-cmd="insertOrderedList" title="Numbers">1. List</button>
+            <span class="sep"></span>
+            <button data-cmd="pray" title="Prayer block (indented, italic)">Prayer</button>
+            <button data-cmd="center" title="Center this line">Center</button>
+            <button data-cmd="removeFormat" title="Clear bold/italic">Clear</button>
+          </div>
+          <div id="fRich" class="rich-edit" contenteditable="true" data-placeholder="Import a Word doc, or paste the prayer guide here…"></div>
+          <div class="hint">Bold lines on their own become headings. Paragraphs starting with “Pray:” become prayer blocks.</div>
+        </div>
+
+        <!-- Verse + points mode -->
+        <div id="prayerFields" style="display:none">
+          <details id="pasteBox" open style="margin-top:12px">
+            <summary>Quick fill: paste the whole thing</summary>
+            <textarea id="pasteText" rows="6" placeholder="Paste the verse and the numbered points from your doc…"></textarea>
+            <button id="parseBtn" style="margin-top:6px">Fill in fields</button>
+          </details>
+          <label>Verse</label>
+          <textarea id="fVerse" rows="5"></textarea>
+          <label>Reference</label>
+          <input id="fRef" placeholder="Hebrews 4:14–16">
+          <label style="margin-top:16px">Points</label>
+          <div id="sections"></div>
+          <button id="addSection" style="margin-top:10px">+ Add point</button>
+        </div>
 
         <div class="row" style="margin-top:20px">
           <button class="primary" id="saveBtn">Save &amp; schedule</button>
@@ -144,7 +190,7 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
-  var state = { schedule: { version: 1, entries: [] }, sha: null, selectedId: null, connected: false };
+  var state = { schedule: { version: 1, entries: [] }, sha: null, selectedId: null, connected: false, mode: 'rich' };
 
   // ---------- helpers ----------
   function toast(msg, ms) {
@@ -239,7 +285,7 @@
       else if (st === 'sched') badge = '<span class="badge b-sched">SCHEDULED</span>';
       else badge = '<span class="badge b-past">PAST</span>';
       return '<div class="entry' + (e.id === state.selectedId ? ' selected' : '') + '" data-id="' + e.id + '">' +
-        '<div class="t">' + esc(e.label || e.reference || 'Untitled') + badge + '</div>' +
+        '<div class="t">' + esc(entryName(e)) + badge + '</div>' +
         '<div class="d">' + fmt(e.start) + (e.end ? ' → ' + fmt(e.end) : '') + ' · ' + esc(e.slot) + '</div></div>';
     }).join('');
     Array.prototype.forEach.call($('entryList').querySelectorAll('.entry'), function (el) {
@@ -274,16 +320,33 @@
         bullets: el.querySelector('.s-bullets').value.split('\n').map(function (x) { return x.replace(/^\s*(?:[•\-\*–·]|[a-z][\.\)])\s*/, '').trim(); }).filter(Boolean)
       };
     }).filter(function (s) { return s.title || s.bullets.length; });
-    return {
-      type: 'prayer',
+    var base = {
       label: $('fLabel').value.trim(),
       slot: $('fSlot').value.trim() || 'prayer-guide',
       start: fromLocalInput($('fStart').value),
-      end: fromLocalInput($('fEnd').value),
-      verse: $('fVerse').value.trim(),
-      reference: $('fRef').value.trim(),
-      sections: sections
+      end: fromLocalInput($('fEnd').value)
     };
+    if (state.mode === 'rich') {
+      base.type = 'rich';
+      base.html = window.__schedEmbed._sanitize($('fRich').innerHTML);
+      return base;
+    }
+    base.type = 'prayer';
+    base.verse = $('fVerse').value.trim();
+    base.reference = $('fRef').value.trim();
+    base.sections = sections;
+    return base;
+  }
+  function hasContent(e) {
+    if (e.type === 'rich') { var d = document.createElement('div'); d.innerHTML = e.html || ''; return !!d.textContent.trim(); }
+    return !!(e.verse || (e.sections && e.sections.length));
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    Array.prototype.forEach.call($('modeSeg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
+    $('richFields').style.display = mode === 'rich' ? '' : 'none';
+    $('prayerFields').style.display = mode === 'prayer' ? '' : 'none';
+    preview();
   }
   function fillForm(e) {
     $('fLabel').value = e.label || '';
@@ -293,7 +356,66 @@
     $('fVerse').value = e.verse || '';
     $('fRef').value = e.reference || '';
     setSections(e.sections);
-    preview();
+    $('fRich').innerHTML = e.type === 'rich' ? window.__schedEmbed._sanitize(e.html) : '';
+    setMode(e.type === 'prayer' ? 'prayer' : 'rich');
+  }
+  function entryName(e) {
+    if (e.label) return e.label;
+    if (e.reference) return e.reference;
+    if (e.type === 'rich') {
+      var d = document.createElement('div'); d.innerHTML = e.html || '';
+      var h = d.querySelector('h2,h3,p');
+      if (h) return h.textContent.trim().slice(0, 60);
+    }
+    return 'Untitled';
+  }
+
+  // ---------- Word / paste cleanup ----------
+  // Bold-only lines → headings, "Pray:" paragraphs → prayer blocks, quoted lines → italic.
+  function normalizeRich(html) {
+    var box = document.createElement('div');
+    box.innerHTML = window.__schedEmbed._sanitize(html);
+    var first = true;
+    Array.prototype.slice.call(box.children).forEach(function (el) {
+      if (el.tagName === 'P') {
+        var txt = el.textContent.trim();
+        var boldText = Array.prototype.map.call(el.querySelectorAll('strong,b'), function (b) { return b.textContent; }).join('').trim();
+        if (txt && boldText === txt && txt.length < 160) {
+          var h = document.createElement(first ? 'h2' : 'h3');
+          h.textContent = /[^.]\.$/.test(txt) ? txt.slice(0, -1) : txt;
+          if (first) h.className = 'sched-title';
+          el.replaceWith(h);
+        } else if (/^pray\s*:/i.test(txt)) {
+          el.className = 'sched-pray';
+        } else if (/^["“]/.test(txt) && /\(v{1,2}\.\s*[\d\-–, ]+\)\s*$|["”]\s*(\(|[-–—])/.test(txt)) {
+          el.className = 'sched-quote';
+        }
+      }
+      if (el.textContent.trim()) first = false;
+    });
+    return box.innerHTML;
+  }
+  function loadMammoth() {
+    if (window.mammoth) return Promise.resolve(window.mammoth);
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js';
+      s.onload = function () { resolve(window.mammoth); };
+      s.onerror = function () { reject(new Error('Could not load the Word importer. Check your internet connection.')); };
+      document.head.appendChild(s);
+    });
+  }
+  function importDocx(file) {
+    if (!file) return;
+    toast('Reading ' + file.name + '…');
+    Promise.all([loadMammoth(), file.arrayBuffer()]).then(function (r) {
+      return r[0].convertToHtml({ arrayBuffer: r[1] });
+    }).then(function (res) {
+      $('fRich').innerHTML = normalizeRich(res.value);
+      if (!$('fLabel').value.trim()) $('fLabel').value = file.name.replace(/\.docx$/i, '').replace(/[_]+/g, ' ');
+      setMode('rich');
+      toast('Imported. Check the preview, then set the go-live time.', 4000);
+    }).catch(function (err) { toast(err.message || 'Import failed', 6000); });
   }
   function newEntry() {
     state.selectedId = null;
@@ -307,14 +429,14 @@
     var e = state.schedule.entries.find(function (x) { return x.id === id; });
     if (!e) return;
     state.selectedId = id;
-    $('editorTitle').textContent = 'Editing: ' + (e.label || e.reference || 'entry');
+    $('editorTitle').textContent = 'Editing: ' + entryName(e);
     fillForm(e);
     $('deleteBtn').disabled = false; $('dupBtn').disabled = false;
     renderList();
   }
   function preview() {
     var e = readForm();
-    $('preview').innerHTML = (e.verse || e.sections.length) ? window.__schedEmbed._render(e) : '<div class="hint">Preview shows here.</div>';
+    $('preview').innerHTML = hasContent(e) ? window.__schedEmbed._render(e) : '<div class="hint">Preview shows here.</div>';
   }
 
   // ---------- paste parser ----------
@@ -355,13 +477,13 @@
     var e = readForm();
     if (!e.start) { toast('Pick a go-live time.'); return; }
     if (e.end && Date.parse(e.end) <= Date.parse(e.start)) { toast('End time has to be after go-live.'); return; }
-    if (!e.verse && !e.sections.length) { toast('Add a verse or at least one point.'); return; }
+    if (!hasContent(e)) { toast('Add some content first.'); return; }
     e.updated = new Date().toISOString();
     var list = state.schedule.entries, isNew = !state.selectedId;
     if (isNew) { e.id = uid(); list.push(e); }
     else { e.id = state.selectedId; var i = list.findIndex(function (x) { return x.id === e.id; }); list[i] = e; }
     $('saveBtn').disabled = true;
-    saveSchedule((isNew ? 'Schedule ' : 'Update ') + (e.label || e.reference || 'entry') + ' for ' + fmt(e.start))
+    saveSchedule((isNew ? 'Schedule ' : 'Update ') + entryName(e) + ' for ' + fmt(e.start))
       .then(function () {
         state.selectedId = e.id; renderList(); selectEntry(e.id);
         toast('Saved. It will go live ' + fmt(e.start) + '.', 4000);
@@ -377,7 +499,7 @@
     var list = state.schedule.entries, i = list.findIndex(function (x) { return x.id === state.selectedId; });
     if (i < 0) return;
     var removed = list.splice(i, 1)[0];
-    saveSchedule('Remove ' + (removed.label || removed.reference || 'entry'))
+    saveSchedule('Remove ' + entryName(removed))
       .then(function () { toast('Deleted'); newEntry(); })
       .catch(function (err) { list.splice(i, 0, removed); toast(err.message, 6000); });
   };
@@ -389,6 +511,69 @@
     toast('Copied. Set a new go-live time and save.');
   };
   $('newBtn').onclick = newEntry;
+
+  // Format toggle
+  Array.prototype.forEach.call($('modeSeg').children, function (b) {
+    b.onclick = function () { setMode(b.getAttribute('data-mode')); };
+  });
+
+  // Word import
+  $('importDocx').onclick = function () { $('docxFile').value = ''; $('docxFile').click(); };
+  $('docxFile').onchange = function () { importDocx(this.files[0]); };
+  // Drag a .docx onto the editor
+  $('fRich').addEventListener('dragover', function (ev) { ev.preventDefault(); });
+  $('fRich').addEventListener('drop', function (ev) {
+    var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (f && /\.docx$/i.test(f.name)) { ev.preventDefault(); importDocx(f); }
+  });
+
+  // Clean up anything pasted (Word, Google Docs, web pages)
+  $('fRich').addEventListener('paste', function (ev) {
+    var cd = ev.clipboardData; if (!cd) return;
+    ev.preventDefault();
+    var html = cd.getData('text/html');
+    if (!html) {
+      var text = cd.getData('text/plain') || '';
+      html = text.split(/\n{2,}|\r\n\r\n/).map(function (p) {
+        return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>';
+      }).join('');
+    }
+    var clean = normalizeRich(html);
+    // If the box is empty, take the cleaned version whole (so headings get detected); otherwise insert at the cursor
+    if (!$('fRich').textContent.trim()) $('fRich').innerHTML = clean;
+    else document.execCommand('insertHTML', false, window.__schedEmbed._sanitize(clean));
+    preview();
+  });
+  $('fRich').addEventListener('input', preview);
+
+  // Toolbar
+  function currentBlock() {
+    var sel = window.getSelection(); if (!sel.rangeCount) return null;
+    var n = sel.anchorNode; if (n && n.nodeType === 3) n = n.parentNode;
+    while (n && n !== $('fRich') && !/^(P|H2|H3|H4|LI|BLOCKQUOTE)$/.test(n.tagName)) n = n.parentNode;
+    return n && n !== $('fRich') ? n : null;
+  }
+  Array.prototype.forEach.call($('richToolbar').querySelectorAll('button'), function (b) {
+    b.addEventListener('mousedown', function (ev) { ev.preventDefault(); }); // keep the text selection
+    b.onclick = function () {
+      var cmd = b.getAttribute('data-cmd');
+      $('fRich').focus();
+      if (cmd === 'h2' || cmd === 'h3' || cmd === 'p') {
+        document.execCommand('formatBlock', false, cmd);
+        var blk = currentBlock(); if (blk) blk.removeAttribute('class');
+      } else if (cmd === 'pray' || cmd === 'center') {
+        var el = currentBlock();
+        if (!el) { document.execCommand('formatBlock', false, 'p'); el = currentBlock(); }
+        if (el) {
+          var cls = cmd === 'pray' ? 'sched-pray' : 'sched-center';
+          if (el.classList.contains(cls)) el.classList.remove(cls); else el.classList.add(cls);
+        }
+      } else {
+        document.execCommand(cmd, false, null);
+      }
+      preview();
+    };
+  });
   $('addSection').onclick = function () { $('sections').appendChild(sectionEl({})); };
   $('parseBtn').onclick = function () {
     var r = parsePaste($('pasteText').value);
